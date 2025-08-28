@@ -19,7 +19,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-#include "Def.h"
+#include "ElaDef.h"
 #include "ElaEventBus.h"
 #include "ElaIconButton.h"
 #include "ElaTheme.h"
@@ -42,6 +42,7 @@ ElaAppBar::ElaAppBar(QWidget* parent)
     d->_pIsFixedSize = false;
     d->_pIsDefaultClosed = true;
     d->_pIsOnlyAllowMinAndClose = false;
+    d->_pCustomMenu = nullptr;
     d->_pCustomWidget = nullptr;
     d->_pCustomWidgetMaximumWidth = 550;
     window()->installEventFilter(this);
@@ -242,6 +243,19 @@ QWidget* ElaAppBar::getCustomWidget() const
     return d->_pCustomWidget;
 }
 
+void ElaAppBar::setCustomMenu(QMenu* customMenu)
+{
+    Q_D(ElaAppBar);
+    d->_pCustomMenu = customMenu;
+    Q_EMIT customMenuChanged();
+}
+
+QMenu* ElaAppBar::getCustomMenu() const
+{
+    Q_D(const ElaAppBar);
+    return d->_pCustomMenu;
+}
+
 void ElaAppBar::setCustomWidgetMaximumWidth(int width)
 {
     Q_D(ElaAppBar);
@@ -415,6 +429,23 @@ int ElaAppBar::takeOverNativeEvent(const QByteArray& eventType, void* message, l
         }
         return 0;
     }
+#if QT_VERSION <= QT_VERSION_CHECK(6, 0, 0)
+    case WM_SHOWWINDOW:
+    {
+        if (wParam == FALSE)
+        {
+            return 0;
+        }
+        RECT windowRect{};
+        ::GetWindowRect(hwnd, &windowRect);
+        int windowWidth = windowRect.right - windowRect.left;
+        int windowHeight = windowRect.bottom - windowRect.top;
+        static UINT swpFlags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE;
+        ::SetWindowPos(hwnd, nullptr, 0, 0, windowWidth + 1, windowHeight, swpFlags);
+        ::SetWindowPos(hwnd, nullptr, 0, 0, windowWidth, windowHeight, swpFlags);
+        return -1;
+    }
+#endif
     case WM_NCCALCSIZE:
     {
 #if (QT_VERSION >= QT_VERSION_CHECK(6, 5, 3) && QT_VERSION <= QT_VERSION_CHECK(6, 6, 1))
@@ -440,19 +471,16 @@ int ElaAppBar::takeOverNativeEvent(const QByteArray& eventType, void* message, l
             return 0;
         }
         RECT* clientRect = &((NCCALCSIZE_PARAMS*)(lParam))->rgrc[0];
-        if (!::IsZoomed(hwnd))
+        const LONG originTop = clientRect->top;
+        const LRESULT hitTestResult = ::DefWindowProcW(hwnd, WM_NCCALCSIZE, wParam, lParam);
+        if ((hitTestResult != HTERROR) && (hitTestResult != HTNOWHERE))
         {
-            clientRect->top -= 1;
-            clientRect->bottom -= 1;
+            *result = static_cast<long>(hitTestResult);
+            return 1;
         }
-        else
+        clientRect->top = originTop;
+        if (::IsZoomed(hwnd))
         {
-            const LRESULT hitTestResult = ::DefWindowProcW(hwnd, WM_NCCALCSIZE, wParam, lParam);
-            if ((hitTestResult != HTERROR) && (hitTestResult != HTNOWHERE))
-            {
-                *result = static_cast<long>(hitTestResult);
-                return 1;
-            }
 #if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
             auto geometry = window()->screen()->geometry();
 #else
@@ -515,11 +543,11 @@ int ElaAppBar::takeOverNativeEvent(const QByteArray& eventType, void* message, l
         ::GetClientRect(hwnd, &clientRect);
         auto clientWidth = clientRect.right - clientRect.left;
         auto clientHeight = clientRect.bottom - clientRect.top;
-        bool left = nativeLocalPos.x < d->_margins;
-        bool right = nativeLocalPos.x > clientWidth - d->_margins;
+        bool left = nativeLocalPos.x < 0;
+        bool right = nativeLocalPos.x > clientWidth;
         bool top = nativeLocalPos.y < d->_margins;
-        bool bottom = nativeLocalPos.y > clientHeight - d->_margins;
-        *result = 0;
+        bool bottom = nativeLocalPos.y > clientHeight;
+        *result = HTNOWHERE;
         if (!d->_pIsOnlyAllowMinAndClose && !d->_pIsFixedSize && !window()->isFullScreen() && !window()->isMaximized())
         {
             if (left && top)
@@ -559,7 +587,7 @@ int ElaAppBar::takeOverNativeEvent(const QByteArray& eventType, void* message, l
         {
             return 1;
         }
-        if (d->_containsCursorToItem(this))
+        if (d->_containsCursorToItem(this) && !window()->isFullScreen())
         {
             *result = HTCAPTION;
             return 1;
@@ -635,7 +663,7 @@ int ElaAppBar::takeOverNativeEvent(const QByteArray& eventType, void* message, l
     {
         if (wParam == HTCAPTION && !d->_pIsOnlyAllowMinAndClose)
         {
-            d->_showSystemMenu(QCursor::pos());
+            d->_showAppBarMenu(QCursor::pos());
         }
         break;
     }
@@ -645,7 +673,7 @@ int ElaAppBar::takeOverNativeEvent(const QByteArray& eventType, void* message, l
         if ((GetAsyncKeyState(VK_MENU) & 0x8000) && (GetAsyncKeyState(VK_SPACE) & 0x8000) && !d->_pIsOnlyAllowMinAndClose)
         {
             auto pos = window()->geometry().topLeft();
-            d->_showSystemMenu(QPoint(pos.x(), pos.y() + this->height()));
+            d->_showAppBarMenu(QPoint(pos.x(), pos.y() + this->height()));
         }
         break;
     }

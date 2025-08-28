@@ -26,6 +26,8 @@ ElaDoubleSpinBox::ElaDoubleSpinBox(QWidget* parent)
 
 ElaDoubleSpinBox::~ElaDoubleSpinBox()
 {
+    Q_D(ElaDoubleSpinBox);
+    delete d->_style;
 }
 
 void ElaDoubleSpinBox::setButtonMode(ElaSpinBoxType::ButtonMode buttonMode)
@@ -53,6 +55,7 @@ void ElaDoubleSpinBox::setButtonMode(ElaSpinBoxType::ButtonMode buttonMode)
         break;
     }
     }
+    d->onThemeChanged(eTheme->getThemeMode());
     setFrame(hasFrame());
     Q_EMIT pButtonModeChanged();
 }
