@@ -23,7 +23,6 @@
 #include <QToolBar>
 #include <QtMath>
 Q_PROPERTY_CREATE_Q_CPP(ElaWindow, int, ThemeChangeTime)
-Q_PROPERTY_CREATE_Q_CPP(ElaWindow, ElaNavigationType::NavigationDisplayMode, NavigationBarDisplayMode)
 Q_PROPERTY_CREATE_Q_CPP(ElaWindow, ElaWindowType::StackSwitchMode, StackSwitchMode)
 Q_TAKEOVER_NATIVEEVENT_CPP(ElaWindow, d_func()->_appBar);
 ElaWindow::ElaWindow(QWidget* parent)
@@ -37,10 +36,10 @@ ElaWindow::ElaWindow(QWidget* parent)
 
     d->_pThemeChangeTime = 700;
     d->_pNavigationBarDisplayMode = ElaNavigationType::NavigationDisplayMode::Auto;
-    connect(this, &ElaWindow::pNavigationBarDisplayModeChanged, d, &ElaWindowPrivate::onDisplayModeChanged);
 
     // 自定义AppBar
     d->_appBar = new ElaAppBar(this);
+    d->_appBar->setWindowButtonFlag(ElaAppBarType::NavigationButtonHint);
     connect(d->_appBar, &ElaAppBar::routeBackButtonClicked, this, []() {
         ElaNavigationRouter::getInstance()->navigationRouteBack();
     });
@@ -74,7 +73,7 @@ ElaWindow::ElaWindow(QWidget* parent)
     navigationCentralWidget->setStyleSheet("#ElaWindowNavigationCentralWidget{background-color:transparent;}");
     navigationCentralWidget->installEventFilter(this);
     d->_centerLayout = new QHBoxLayout(navigationCentralWidget);
-    d->_centerLayout->setSpacing(0);
+    d->_centerLayout->setSpacing(5);
     d->_centerLayout->addWidget(d->_navigationBar);
     d->_centerLayout->addWidget(d->_navigationCenterStackedWidget);
     d->_centerLayout->setContentsMargins(d->_contentsMargins, 0, 0, 0);
@@ -83,7 +82,7 @@ ElaWindow::ElaWindow(QWidget* parent)
     d->_focusEvent = new ElaEvent("WMWindowClicked", "onWMWindowClickedEvent", d);
     d->_focusEvent->registerAndInit();
 
-    // 展开导航栏
+    // 导航栏操作
     connect(d->_appBar, &ElaAppBar::navigationButtonClicked, d, &ElaWindowPrivate::onNavigationButtonClicked);
 
     // 主题变更动画
@@ -273,6 +272,44 @@ int ElaWindow::getCurrentStackIndex() const
     return d->_centerStackedWidget->getContainerStackedWidget()->currentIndex();
 }
 
+void ElaWindow::setNavigationBarDisplayMode(ElaNavigationType::NavigationDisplayMode navigationBarDisplayMode)
+{
+    Q_D(ElaWindow);
+    d->_pNavigationBarDisplayMode = navigationBarDisplayMode;
+    d->_currentNavigationBarDisplayMode = d->_pNavigationBarDisplayMode;
+    bool isVisible = this->isVisible();
+    switch (d->_pNavigationBarDisplayMode)
+    {
+    case ElaNavigationType::Auto:
+    {
+        d->_doNavigationDisplayModeChange();
+        break;
+    }
+    case ElaNavigationType::Minimal:
+    {
+        d->_navigationBar->setDisplayMode(ElaNavigationType::Minimal, isVisible);
+        break;
+    }
+    case ElaNavigationType::Compact:
+    {
+        d->_navigationBar->setDisplayMode(ElaNavigationType::Compact, isVisible);
+        break;
+    }
+    case ElaNavigationType::Maximal:
+    {
+        d->_navigationBar->setDisplayMode(ElaNavigationType::Maximal, isVisible);
+        break;
+    }
+    }
+    Q_EMIT pNavigationBarDisplayModeChanged();
+}
+
+ElaNavigationType::NavigationDisplayMode ElaWindow::getNavigationBarDisplayMode() const
+{
+    Q_D(const ElaWindow);
+    return d->_pNavigationBarDisplayMode;
+}
+
 void ElaWindow::setWindowPaintMode(ElaWindowType::PaintMode windowPaintMode)
 {
     Q_D(ElaWindow);
@@ -348,19 +385,19 @@ void ElaWindow::setUserInfoCardSubTitle(QString subTitle)
     d->_navigationBar->setUserInfoCardSubTitle(subTitle);
 }
 
-ElaNavigationType::NodeOperateReturnType ElaWindow::addExpanderNode(QString expanderTitle, QString& expanderKey, ElaIconType::IconName awesome) const
+ElaNavigationType::NodeResult ElaWindow::addExpanderNode(const QString& expanderTitle, QString& expanderKey, ElaIconType::IconName awesome) const
 {
     Q_D(const ElaWindow);
     return d->_navigationBar->addExpanderNode(expanderTitle, expanderKey, awesome);
 }
 
-ElaNavigationType::NodeOperateReturnType ElaWindow::addExpanderNode(QString expanderTitle, QString& expanderKey, QString targetExpanderKey, ElaIconType::IconName awesome) const
+ElaNavigationType::NodeResult ElaWindow::addExpanderNode(const QString& expanderTitle, QString& expanderKey, const QString& targetExpanderKey, ElaIconType::IconName awesome) const
 {
     Q_D(const ElaWindow);
     return d->_navigationBar->addExpanderNode(expanderTitle, expanderKey, targetExpanderKey, awesome);
 }
 
-ElaNavigationType::NodeOperateReturnType ElaWindow::addPageNode(QString pageTitle, QWidget* page, ElaIconType::IconName awesome)
+ElaNavigationType::NodeResult ElaWindow::addPageNode(const QString& pageTitle, QWidget* page, ElaIconType::IconName awesome)
 {
     Q_D(ElaWindow);
     auto returnType = d->_navigationBar->addPageNode(pageTitle, page, awesome);
@@ -371,18 +408,7 @@ ElaNavigationType::NodeOperateReturnType ElaWindow::addPageNode(QString pageTitl
     return returnType;
 }
 
-ElaNavigationType::NodeOperateReturnType ElaWindow::addPageNode(QString pageTitle, QWidget* page, QString targetExpanderKey, ElaIconType::IconName awesome)
-{
-    Q_D(ElaWindow);
-    auto returnType = d->_navigationBar->addPageNode(pageTitle, page, targetExpanderKey, awesome);
-    if (returnType == ElaNavigationType::Success)
-    {
-        d->_pageMetaMap.insert(page->property("ElaPageKey").toString(), page->metaObject());
-    }
-    return returnType;
-}
-
-ElaNavigationType::NodeOperateReturnType ElaWindow::addPageNode(QString pageTitle, QWidget* page, int keyPoints, ElaIconType::IconName awesome)
+ElaNavigationType::NodeResult ElaWindow::addPageNode(const QString& pageTitle, QWidget* page, int keyPoints, ElaIconType::IconName awesome)
 {
     Q_D(ElaWindow);
     auto returnType = d->_navigationBar->addPageNode(pageTitle, page, keyPoints, awesome);
@@ -393,7 +419,18 @@ ElaNavigationType::NodeOperateReturnType ElaWindow::addPageNode(QString pageTitl
     return returnType;
 }
 
-ElaNavigationType::NodeOperateReturnType ElaWindow::addPageNode(QString pageTitle, QWidget* page, QString targetExpanderKey, int keyPoints, ElaIconType::IconName awesome)
+ElaNavigationType::NodeResult ElaWindow::addPageNode(const QString& pageTitle, QWidget* page, const QString& targetExpanderKey, ElaIconType::IconName awesome)
+{
+    Q_D(ElaWindow);
+    auto returnType = d->_navigationBar->addPageNode(pageTitle, page, targetExpanderKey, awesome);
+    if (returnType == ElaNavigationType::Success)
+    {
+        d->_pageMetaMap.insert(page->property("ElaPageKey").toString(), page->metaObject());
+    }
+    return returnType;
+}
+
+ElaNavigationType::NodeResult ElaWindow::addPageNode(const QString& pageTitle, QWidget* page, const QString& targetExpanderKey, int keyPoints, ElaIconType::IconName awesome)
 {
     Q_D(ElaWindow);
     auto returnType = d->_navigationBar->addPageNode(pageTitle, page, targetExpanderKey, keyPoints, awesome);
@@ -404,13 +441,13 @@ ElaNavigationType::NodeOperateReturnType ElaWindow::addPageNode(QString pageTitl
     return returnType;
 }
 
-ElaNavigationType::NodeOperateReturnType ElaWindow::addFooterNode(QString footerTitle, QString& footerKey, int keyPoints, ElaIconType::IconName awesome) const
+ElaNavigationType::NodeResult ElaWindow::addFooterNode(const QString& footerTitle, QString& footerKey, int keyPoints, ElaIconType::IconName awesome) const
 {
     Q_D(const ElaWindow);
     return d->_navigationBar->addFooterNode(footerTitle, nullptr, footerKey, keyPoints, awesome);
 }
 
-ElaNavigationType::NodeOperateReturnType ElaWindow::addFooterNode(QString footerTitle, QWidget* page, QString& footerKey, int keyPoints, ElaIconType::IconName awesome)
+ElaNavigationType::NodeResult ElaWindow::addFooterNode(const QString& footerTitle, QWidget* page, QString& footerKey, int keyPoints, ElaIconType::IconName awesome)
 {
     Q_D(ElaWindow);
     auto returnType = d->_navigationBar->addFooterNode(footerTitle, page, footerKey, keyPoints, awesome);
@@ -419,6 +456,18 @@ ElaNavigationType::NodeOperateReturnType ElaWindow::addFooterNode(QString footer
         d->_pageMetaMap.insert(page->property("ElaPageKey").toString(), page->metaObject());
     }
     return returnType;
+}
+
+ElaNavigationType::NodeResult ElaWindow::addCategoryNode(const QString& categoryTitle, QString& categoryKey)
+{
+    Q_D(const ElaWindow);
+    return d->_navigationBar->addCategoryNode(categoryTitle, categoryKey);
+}
+
+ElaNavigationType::NodeResult ElaWindow::addCategoryNode(const QString& categoryTitle, QString& categoryKey, const QString& targetExpanderKey)
+{
+    Q_D(const ElaWindow);
+    return d->_navigationBar->addCategoryNode(categoryTitle, categoryKey, targetExpanderKey);
 }
 
 void ElaWindow::addCentralWidget(QWidget* centralWidget)
@@ -444,25 +493,25 @@ QWidget* ElaWindow::getCentralWidget(int index) const
 bool ElaWindow::getNavigationNodeIsExpanded(QString expanderKey) const
 {
     Q_D(const ElaWindow);
-    return d->_navigationBar->getNavigationNodeIsExpanded(expanderKey);
+    return d->_navigationBar->getNodeIsExpanded(expanderKey);
 }
 
 void ElaWindow::expandNavigationNode(QString expanderKey)
 {
     Q_D(ElaWindow);
-    d->_navigationBar->expandNavigationNode(expanderKey);
+    d->_navigationBar->expandNode(expanderKey);
 }
 
 void ElaWindow::collapseNavigationNode(QString expanderKey)
 {
     Q_D(ElaWindow);
-    d->_navigationBar->collapseNavigationNode(expanderKey);
+    d->_navigationBar->collapseNode(expanderKey);
 }
 
 void ElaWindow::removeNavigationNode(QString nodeKey) const
 {
     Q_D(const ElaWindow);
-    d->_navigationBar->removeNavigationNode(nodeKey);
+    d->_navigationBar->removeNode(nodeKey);
 }
 
 int ElaWindow::getPageOpenInNewWindowCount(QString nodeKey) const
@@ -509,13 +558,13 @@ int ElaWindow::getNodeKeyPoints(QString nodeKey) const
 void ElaWindow::setNavigationNodeTitle(QString nodeKey, QString nodeTitle)
 {
     Q_D(ElaWindow);
-    d->_navigationBar->setNavigationNodeTitle(nodeKey, nodeTitle);
+    d->_navigationBar->setNodeTitle(nodeKey, nodeTitle);
 }
 
 QString ElaWindow::getNavigationNodeTitle(QString nodeKey) const
 {
     Q_D(const ElaWindow);
-    return d->_navigationBar->getNavigationNodeTitle(nodeKey);
+    return d->_navigationBar->getNodeTitle(nodeKey);
 }
 
 void ElaWindow::navigation(QString pageKey)
@@ -534,6 +583,12 @@ QString ElaWindow::getCurrentNavigationPageKey() const
 {
     Q_D(const ElaWindow);
     return d->_navigationCenterStackedWidget->getContainerStackedWidget()->currentWidget()->property("ElaPageKey").toString();
+}
+
+QList<ElaSuggestBox::SuggestData> ElaWindow::getNavigationSuggestDataList() const
+{
+    Q_D(const ElaWindow);
+    return d->_navigationBar->getSuggestDataList();
 }
 
 void ElaWindow::setWindowButtonFlag(ElaAppBarType::ButtonType buttonFlag, bool isEnable)
