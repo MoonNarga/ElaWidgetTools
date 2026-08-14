@@ -1,9 +1,9 @@
-#ifndef ELAPLAINTEXTEDITPRIVATE_H
-#define ELAPLAINTEXTEDITPRIVATE_H
+#ifndef ELAWORKSPACE_ELAWIDGETTOOLS_PRIVATE_ELAPLAINTEXTEDITPRIVATE_H_
+#define ELAWORKSPACE_ELAWIDGETTOOLS_PRIVATE_ELAPLAINTEXTEDITPRIVATE_H_
 
+#include "ElaWidgetToolsDef.h"
 #include <QObject>
-
-#include "ElaDef.h"
+#include <QVariantMap>
 class ElaEvent;
 class ElaPlainTextEdit;
 class ElaPlainTextEditStyle;
@@ -15,7 +15,7 @@ class ElaPlainTextEditPrivate : public QObject
 public:
     explicit ElaPlainTextEditPrivate(QObject* parent = nullptr);
     ~ElaPlainTextEditPrivate() override;
-    Q_INVOKABLE void onWMWindowClickedEvent(QVariantMap data);
+    Q_INVOKABLE void onWMWindowClickedEvent(const QVariantMap& data);
     Q_SLOT void onThemeChanged(ElaThemeType::ThemeMode themeMode);
 
 private:
@@ -24,4 +24,5 @@ private:
     ElaEvent* _focusEvent{nullptr};
 };
 
-#endif // ELAPLAINTEXTEDITPRIVATE_H
+#endif // ELAWORKSPACE_ELAWIDGETTOOLS_PRIVATE_ELAPLAINTEXTEDITPRIVATE_H_
+

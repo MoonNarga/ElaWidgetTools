@@ -1,4 +1,5 @@
 #include "ElaRoller.h"
+#include "ElaApplication.h"
 #include "ElaRollerPrivate.h"
 #include "ElaTheme.h"
 #include <QDebug>
@@ -29,7 +30,7 @@ ElaRoller::ElaRoller(QWidget* parent)
     setObjectName("ElaRoller");
     setStyleSheet("#ElaRoller{background-color:transparent;}");
     QFont font = this->font();
-    font.setPixelSize(16);
+    font.setPixelSize(eApp->getFontPixelSize() + 3);
     setFont(font);
 
     d->_scrollAnimation = new QPropertyAnimation(d, "pScrollOffset");
@@ -115,15 +116,15 @@ QString ElaRoller::getCurrentData() const
     return d->_pItemList[d->_pCurrentIndex];
 }
 
-void ElaRoller::setItemList(QStringList itemList)
+void ElaRoller::setItemList(const QStringList& itemList)
 {
     Q_D(ElaRoller);
-    d->_pItemList = std::move(itemList);
+    d->_pItemList = itemList;
     update();
     Q_EMIT pItemListChanged();
 }
 
-QStringList ElaRoller::getItemList() const
+const QStringList& ElaRoller::getItemList() const
 {
     Q_D(const ElaRoller);
     return d->_pItemList;

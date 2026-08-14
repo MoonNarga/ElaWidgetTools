@@ -1,9 +1,10 @@
-#ifndef ELACALENDARPICKER_H
-#define ELACALENDARPICKER_H
+#ifndef ELAWORKSPACE_ELAWIDGETTOOLS_ELACALENDARPICKER_H_
+#define ELAWORKSPACE_ELAWIDGETTOOLS_ELACALENDARPICKER_H_
 
+#include "ElaWidgetToolsExport.h"
+#include "ElaPropertyMacro.h"
+#include <QDate>
 #include <QPushButton>
-
-#include "ElaProperty.h"
 class ElaCalendarPickerPrivate;
 class ELA_EXPORT ElaCalendarPicker : public QPushButton
 {
@@ -13,7 +14,7 @@ class ELA_EXPORT ElaCalendarPicker : public QPushButton
     Q_PRIVATE_CREATE_Q_H(QDate, SelectedDate)
 public:
     explicit ElaCalendarPicker(QWidget* parent = nullptr);
-    ~ElaCalendarPicker();
+    ~ElaCalendarPicker() override;
 
 Q_SIGNALS:
     Q_SIGNAL void selectedDateChanged(QDate date);
@@ -22,4 +23,4 @@ protected:
     virtual void paintEvent(QPaintEvent* event) override;
 };
 
-#endif // ELACALENDARPICKER_H
+#endif // ELAWORKSPACE_ELAWIDGETTOOLS_ELACALENDARPICKER_H_

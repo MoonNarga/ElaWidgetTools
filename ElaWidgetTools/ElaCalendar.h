@@ -1,9 +1,10 @@
-#ifndef ELACALENDAR_H
-#define ELACALENDAR_H
+#ifndef ELAWORKSPACE_ELAWIDGETTOOLS_ELACALENDAR_H_
+#define ELAWORKSPACE_ELAWIDGETTOOLS_ELACALENDAR_H_
 
+#include "ElaWidgetToolsExport.h"
+#include "ElaPropertyMacro.h"
+#include <QDate>
 #include <QWidget>
-
-#include "ElaProperty.h"
 class ElaCalendarPrivate;
 class ELA_EXPORT ElaCalendar : public QWidget
 {
@@ -15,7 +16,7 @@ class ELA_EXPORT ElaCalendar : public QWidget
     Q_PROPERTY_CREATE_Q_H(QDate, MaximumDate)
 public:
     explicit ElaCalendar(QWidget* parent = nullptr);
-    ~ElaCalendar();
+    ~ElaCalendar() override;
 Q_SIGNALS:
     Q_SIGNAL void clicked(QDate date);
 
@@ -23,4 +24,4 @@ protected:
     virtual void paintEvent(QPaintEvent* event) override;
 };
 
-#endif // ELACALENDAR_H
+#endif // ELAWORKSPACE_ELAWIDGETTOOLS_ELACALENDAR_H_

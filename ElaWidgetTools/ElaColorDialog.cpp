@@ -36,10 +36,6 @@ ElaColorDialog::ElaColorDialog(QWidget* parent)
     d->_appBar->setIsFixedSize(true);
     d->_appBar->setIsStayTop(true);
     d->_appBar->setWindowButtonFlags(ElaAppBarType::CloseButtonHint);
-    d->_appBar->setIsDefaultClosed(false);
-    connect(d->_appBar, &ElaAppBar::closeButtonClicked, this, [=]() {
-        close();
-    });
 
     // 颜色选择器
     ElaText* colorPickerText = new ElaText("编辑颜色", this);
@@ -288,7 +284,7 @@ ElaColorDialog::~ElaColorDialog()
     delete d->_colorValueSlider->style();
 }
 
-void ElaColorDialog::setCurrentColor(QColor currentColor)
+void ElaColorDialog::setCurrentColor(const QColor& currentColor)
 {
     Q_D(ElaColorDialog);
     d->_pCurrentColor = currentColor.toHsv();
@@ -300,13 +296,13 @@ void ElaColorDialog::setCurrentColor(QColor currentColor)
     Q_EMIT pCurrentColorChanged();
 }
 
-QColor ElaColorDialog::getCurrentColor() const
+const QColor& ElaColorDialog::getCurrentColor() const
 {
     Q_D(const ElaColorDialog);
     return d->_pCurrentColor;
 }
 
-QList<QColor> ElaColorDialog::getCustomColorList() const
+const QList<QColor>& ElaColorDialog::getCustomColorList() const
 {
     Q_D(const ElaColorDialog);
     return d->_customColorModel->getDisplayColorList();

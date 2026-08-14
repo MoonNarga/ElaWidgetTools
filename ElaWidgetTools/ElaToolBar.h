@@ -1,9 +1,9 @@
-#ifndef ELATOOLBAR_H
-#define ELATOOLBAR_H
+#ifndef ELAWORKSPACE_ELAWIDGETTOOLS_ELATOOLBAR_H_
+#define ELAWORKSPACE_ELAWIDGETTOOLS_ELATOOLBAR_H_
 
 #include <QToolBar>
 
-#include "ElaDef.h"
+#include "ElaWidgetToolsDef.h"
 class ElaToolBarPrivate;
 class ELA_EXPORT ElaToolBar : public QToolBar
 {
@@ -12,10 +12,13 @@ class ELA_EXPORT ElaToolBar : public QToolBar
 public:
     explicit ElaToolBar(QWidget* parent = nullptr);
     explicit ElaToolBar(const QString& title, QWidget* parent = nullptr);
-    ~ElaToolBar();
+    ~ElaToolBar() override;
 
     void setToolBarSpacing(int spacing);
     int getToolBarSpacing() const;
+
+    void setToolButtonSize(const QSize& size);
+    const QSize& getToolButtonSize() const;
 
     QAction* addElaIconAction(ElaIconType::IconName icon, const QString& text);
     QAction* addElaIconAction(ElaIconType::IconName icon, const QString& text, const QKeySequence& shortcut);
@@ -24,4 +27,4 @@ protected:
     virtual void paintEvent(QPaintEvent* event) override;
 };
 
-#endif // ELATOOLBAR_H
+#endif // ELAWORKSPACE_ELAWIDGETTOOLS_ELATOOLBAR_H_

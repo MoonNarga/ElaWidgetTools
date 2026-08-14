@@ -21,10 +21,10 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-#include "ElaDef.h"
 #include "ElaEventBus.h"
 #include "ElaIconButton.h"
 #include "ElaTheme.h"
+#include "ElaWidgetToolsDef.h"
 #include "private/ElaAppBarPrivate.h"
 Q_PROPERTY_CREATE_Q_CPP(ElaAppBar, bool, IsStayTop)
 Q_PROPERTY_CREATE_Q_CPP(ElaAppBar, bool, IsDefaultClosed)
@@ -37,6 +37,7 @@ ElaAppBar::ElaAppBar(QWidget* parent)
     d->_buttonFlags = ElaAppBarType::RouteBackButtonHint | ElaAppBarType::RouteForwardButtonHint | ElaAppBarType::StayTopButtonHint | ElaAppBarType::ThemeChangeButtonHint | ElaAppBarType::MinimizeButtonHint | ElaAppBarType::MaximizeButtonHint | ElaAppBarType::CloseButtonHint;
     window()->setAttribute(Qt::WA_Mapped);
     d->_pAppBarHeight = 45;
+    d->_pRibbonHeight = 0;
     setFixedHeight(d->_pAppBarHeight);
     window()->setContentsMargins(0, this->height(), 0, 0);
     d->q_ptr = this;
@@ -178,7 +179,9 @@ ElaAppBar::ElaAppBar(QWidget* parent)
     d->_customAreaWidgetList[1] = middleAreaWidget;
     d->_customAreaWidgetList[2] = rightAreaWidget;
     d->_mainLayout->addWidget(leftAreaWidget);
+    d->_mainLayout->addStretch();
     d->_mainLayout->addWidget(middleAreaWidget);
+    d->_mainLayout->addStretch();
     d->_mainLayout->addWidget(rightAreaWidget);
 
     QHBoxLayout* rightLayout = new QHBoxLayout();
@@ -237,7 +240,7 @@ void ElaAppBar::setAppBarHeight(int height)
     Q_D(ElaAppBar);
     d->_pAppBarHeight = height;
     setFixedHeight(d->_pAppBarHeight);
-    window()->setContentsMargins(0, this->height(), 0, 0);
+    window()->setContentsMargins(0, d->_pAppBarHeight + d->_pRibbonHeight, 0, 0);
     Q_EMIT pAppBarHeightChanged();
 }
 
@@ -245,6 +248,20 @@ int ElaAppBar::getAppBarHeight() const
 {
     Q_D(const ElaAppBar);
     return d->_pAppBarHeight;
+}
+
+void ElaAppBar::setRibbonHeight(int height)
+{
+    Q_D(ElaAppBar);
+    d->_pRibbonHeight = height;
+    window()->setContentsMargins(0, d->_pAppBarHeight + d->_pRibbonHeight, 0, 0);
+    Q_EMIT pAppBarHeightChanged();
+}
+
+int ElaAppBar::getRibbonHeight() const
+{
+    Q_D(const ElaAppBar);
+    return d->_pRibbonHeight;
 }
 
 void ElaAppBar::setCustomWidget(ElaAppBarType::CustomArea customArea, QWidget* widget, QObject* hitTestObject, const QString& hitTestFunctionName)
@@ -257,9 +274,9 @@ void ElaAppBar::setCustomWidget(ElaAppBarType::CustomArea customArea, QWidget* w
     widget->setMinimumHeight(0);
     widget->setMaximumHeight(height());
     widget->setParent(this);
-    int customAreaIndex = (int)customArea - 1;
+    int customAreaIndex = static_cast<int>(customArea);
     d->_mainLayout->removeWidget(d->_customAreaWidgetList[customAreaIndex]);
-    d->_mainLayout->insertWidget(customAreaIndex + 1, widget);
+    d->_mainLayout->insertWidget(2 * customAreaIndex + 1, widget);
     d->_customAreaWidgetList[customAreaIndex] = widget;
     d->_customAreaHitTestObjectList[customAreaIndex] = hitTestObject;
     d->_customAreaHitTestFunctionNameList[customAreaIndex] = hitTestFunctionName;
@@ -382,31 +399,6 @@ void ElaAppBar::setRouteForwardButtonEnable(bool isEnable)
     d->_routeForwardButton->setEnabled(isEnable);
 }
 
-void ElaAppBar::closeWindow()
-{
-    Q_D(ElaAppBar);
-    QPropertyAnimation* closeOpacityAnimation = new QPropertyAnimation(window(), "windowOpacity");
-    connect(closeOpacityAnimation, &QPropertyAnimation::finished, this, [=]() {
-        window()->close();
-    });
-    closeOpacityAnimation->setStartValue(1);
-    closeOpacityAnimation->setEndValue(0);
-    closeOpacityAnimation->setEasingCurve(QEasingCurve::InOutSine);
-    closeOpacityAnimation->start(QAbstractAnimation::DeleteWhenStopped);
-    if (window()->isMaximized() || window()->isFullScreen() || d->_pIsFixedSize)
-    {
-        return;
-    }
-    QPropertyAnimation* geometryAnimation = new QPropertyAnimation(window(), "geometry");
-    QRect geometry = window()->geometry();
-    geometryAnimation->setStartValue(geometry);
-    qreal targetWidth = (geometry.width() - d->_lastMinTrackWidth) * 0.7 + d->_lastMinTrackWidth;
-    qreal targetHeight = (geometry.height() - window()->minimumHeight()) * 0.7 + window()->minimumHeight();
-    geometryAnimation->setEndValue(QRectF(geometry.center().x() - targetWidth / 2, geometry.center().y() - targetHeight / 2, targetWidth, targetHeight));
-    geometryAnimation->setEasingCurve(QEasingCurve::InOutSine);
-    geometryAnimation->start(QAbstractAnimation::DeleteWhenStopped);
-}
-
 #ifdef Q_OS_WIN
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 int ElaAppBar::takeOverNativeEvent(const QByteArray& eventType, void* message, qintptr* result)
@@ -505,12 +497,12 @@ int ElaAppBar::takeOverNativeEvent(const QByteArray& eventType, void* message, l
         if (::IsZoomed(hwnd))
         {
             this->move(7, 7);
-            window()->setContentsMargins(8, 8 + height(), 8, 8);
+            window()->setContentsMargins(8, 8 + height() + d->_pRibbonHeight, 8, 8);
         }
         else
         {
             this->move(0, 0);
-            window()->setContentsMargins(0, height(), 0, 0);
+            window()->setContentsMargins(0, height() + d->_pRibbonHeight, 0, 0);
         }
         *result = 0;
         return 1;
