@@ -1,18 +1,22 @@
 #include "ElaRollerPickerContainer.h"
+
 #include "ElaApplication.h"
+#include "ElaColorAnimation.h"
 #include "ElaRoller.h"
 #include "ElaTheme.h"
+
 #include <QMouseEvent>
 #include <QPainter>
+
 ElaRollerPickerContainer::ElaRollerPickerContainer(QWidget* parent)
     : QWidget{parent}
 {
     _pAnimationPixOffsetY = 0;
-    _pButtonAreaHeight = 38;
     setMouseTracking(true);
     setWindowFlags(Qt::FramelessWindowHint | Qt::Popup | Qt::NoDropShadowWindowHint);
     setAttribute(Qt::WA_TranslucentBackground);
-    setContentsMargins(8, 8, 8, 6 + _pButtonAreaHeight);
+    const int buttonAreaHeight = ElaWidgetToolsSize::DefaultControlHeight + 2 * _buttonMargin;
+    setContentsMargins(eTheme->getShadowMargins() + QMargins(2, 2, 2, buttonAreaHeight));
     setObjectName("ElaCalendarPickerContainer");
     setStyleSheet("#ElaCalendarPickerContainer{background-color:transparent}");
 
@@ -128,39 +132,37 @@ void ElaRollerPickerContainer::paintEvent(QPaintEvent* event)
     }
     else
     {
-        eTheme->drawEffectShadow(&painter, rect(), 6, 5);
-        painter.setPen(ElaThemeColor(_themeMode, PopupBorder));
-        painter.setBrush(ElaThemeColor(_themeMode, PopupBase));
-        QRect foregroundRect(6, 6, rect().width() - 2 * 6, rect().height() - 2 * 6);
+        const QMargins margins = eTheme->getShadowMargins();
+        eTheme->drawEffectShadow(&painter, rect(), margins, 8);
+        painter.setPen(ElaThemeColor(_themeMode, BasicBorder));
+        painter.setBrush(ElaColorAnimation::getColor(this, ElaThemeColor(_themeMode, PopupBase), "Background"));
+        const QRect foregroundRect = rect().marginsRemoved(margins);
         painter.drawRoundedRect(foregroundRect, 8, 8);
+        const int dividerY = contentsRect().bottom();
         // 纵向分割线
         painter.setPen(ElaThemeColor(_themeMode, BasicBorder));
-        int rollerXOffset = 8;
+        int rollerXOffset = margins.left() + 2;
         for (int i = 0; i < _rollerList.count(); i++)
         {
             rollerXOffset += _rollerList[i]->width();
             if (i != _rollerList.count() - 1)
             {
                 painter.setPen(ElaThemeColor(_themeMode, BasicBorder));
-                painter.drawLine(rollerXOffset, foregroundRect.y(), rollerXOffset, foregroundRect.bottom() - _pButtonAreaHeight);
+                painter.drawLine(rollerXOffset, foregroundRect.y(), rollerXOffset, dividerY);
             }
         }
         // 横向分割线
-        painter.drawLine(foregroundRect.x(), foregroundRect.bottom() - _pButtonAreaHeight, foregroundRect.right(), foregroundRect.bottom() - _pButtonAreaHeight);
+        painter.drawLine(foregroundRect.left(), dividerY, foregroundRect.right(), dividerY);
         // 按钮区域绘制
-        _overButtonRect = QRect(foregroundRect.x() + _buttonMargin, foregroundRect.bottom() - _pButtonAreaHeight + _buttonMargin, (foregroundRect.width() - 2 * _buttonMargin - _buttonSpacing) / 2, _pButtonAreaHeight - 2 * _buttonMargin + 1);
-        _cancelButtonRect = QRect(_overButtonRect.right() + _buttonSpacing, _overButtonRect.y(), _overButtonRect.width(), _overButtonRect.height());
+        const int buttonWidth = (foregroundRect.width() - 2 * _buttonMargin - _buttonSpacing) / 2;
+        _overButtonRect = QRect(foregroundRect.left() + _buttonMargin, dividerY + 1 + _buttonMargin, buttonWidth, ElaWidgetToolsSize::DefaultControlHeight);
+        _cancelButtonRect = _overButtonRect.translated(buttonWidth + _buttonSpacing, 0);
         // 按钮覆盖绘制
         painter.setPen(Qt::NoPen);
-        painter.setBrush(ElaThemeColor(_themeMode, BasicHover));
-        if (_isOverButtonHover)
-        {
-            painter.drawRoundedRect(_overButtonRect, 5, 5);
-        }
-        else if (_isCancelButtonHover)
-        {
-            painter.drawRoundedRect(_cancelButtonRect, 5, 5);
-        }
+        painter.setBrush(ElaColorAnimation::getColor(this, _isOverButtonHover ? ElaThemeColor(_themeMode, BasicHoverAlpha) : QColor(Qt::transparent), "Confirm"));
+        painter.drawRoundedRect(_overButtonRect, 5, 5);
+        painter.setBrush(ElaColorAnimation::getColor(this, _isCancelButtonHover ? ElaThemeColor(_themeMode, BasicHoverAlpha) : QColor(Qt::transparent), "Cancel"));
+        painter.drawRoundedRect(_cancelButtonRect, 5, 5);
         QFont iconFont = QFont("ElaAwesome");
         iconFont.setPixelSize(eApp->getFontPixelSize() + 4);
         painter.setFont(iconFont);

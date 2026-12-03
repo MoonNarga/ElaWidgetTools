@@ -8,6 +8,7 @@
 
 #include <QPainter>
 #include <QPropertyAnimation>
+
 ElaActionCommanderView::ElaActionCommanderView(QWidget* parent)
     : QTreeView(parent)
 {
@@ -36,6 +37,7 @@ ElaActionCommanderView::ElaActionCommanderView(QWidget* parent)
     connect(this, &ElaActionCommanderView::customContextMenuRequested, this, &ElaActionCommanderView::onCustomContextMenuRequested);
 
     _style = new ElaActionCommanderViewStyle(style());
+    _style->setParent(this);
     setStyle(_style);
 }
 
@@ -49,7 +51,6 @@ void ElaActionCommanderView::onCustomContextMenuRequested(const QPoint& pos)
     auto actionCommander = ElaActionCommander::getInstance();
     ElaMenu menu(this);
     menu.setMinimumWidth(200);
-    menu.setMenuItemHeight(35);
     connect(menu.addElaIconAction(ElaIconType::LocationArrow, "定位到当前位置"), &QAction::triggered, this, [=]() {
         auto selectedIndexList = selectionModel()->selectedRows(0);
         if (selectedIndexList.isEmpty())

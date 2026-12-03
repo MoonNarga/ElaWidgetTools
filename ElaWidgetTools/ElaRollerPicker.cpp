@@ -1,8 +1,11 @@
 #include "ElaRollerPicker.h"
 
 #include "ElaApplication.h"
+#include "ElaColorAnimation.h"
 #include "ElaRollerPickerPrivate.h"
 #include "ElaTheme.h"
+#include "ElaWidgetToolsDef.h"
+
 #include <QDebug>
 #include <QPainter>
 #include <QVBoxLayout>
@@ -15,7 +18,7 @@ ElaRollerPicker::ElaRollerPicker(QWidget* parent)
     d->q_ptr = this;
     d->_pBorderRadius = 3;
     setMouseTracking(true);
-    setFixedSize(90, 30);
+    setFixedSize(90, ElaWidgetToolsSize::DefaultControlHeight);
     setObjectName("ElaRollerPicker");
     setStyleSheet("#ElaRollerPicker{background-color:transparent;}");
     QFont font = this->font();
@@ -23,7 +26,6 @@ ElaRollerPicker::ElaRollerPicker(QWidget* parent)
     setFont(font);
 
     d->_rollerPickerContainer = new ElaRollerPickerContainer(this);
-    d->_rollerPickerContainer->resize(90, d->_pickerRollerHeight + d->_rollerPickerContainer->getButtonAreaHeight());
     d->_rollerPickerContainer->hide();
     connect(this, &QPushButton::clicked, d, &ElaRollerPickerPrivate::onRollerPickerClicked);
     connect(d->_rollerPickerContainer, &ElaRollerPickerContainer::overButtonClicked, d, &ElaRollerPickerPrivate::onOverButtonClicked);
@@ -202,7 +204,7 @@ void ElaRollerPicker::paintEvent(QPaintEvent* event)
     QRect baseRect = rect();
     baseRect.adjust(1, 1, -1, -1);
     painter.setPen(ElaThemeColor(d->_themeMode, BasicBorder));
-    painter.setBrush(underMouse() ? ElaThemeColor(d->_themeMode, BasicHover) : ElaThemeColor(d->_themeMode, BasicBase));
+    painter.setBrush(ElaColorAnimation::getColor(this, underMouse() ? ElaThemeColor(d->_themeMode, BasicHover) : ElaThemeColor(d->_themeMode, BasicBase), "Background"));
     painter.drawRoundedRect(baseRect, d->_pBorderRadius, d->_pBorderRadius);
 
     // Roller内容绘制

@@ -1,16 +1,18 @@
 #include "ElaPopularCardFloater.h"
 
 #include "ElaApplication.h"
+#include "ElaColorAnimation.h"
+#include "ElaPopularCard.h"
+#include "ElaPopularCardPrivate.h"
+#include "ElaPushButton.h"
+#include "ElaTheme.h"
+
 #include <QEvent>
 #include <QGraphicsOpacityEffect>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPropertyAnimation>
 
-#include "ElaPopularCard.h"
-#include "ElaPopularCardPrivate.h"
-#include "ElaPushButton.h"
-#include "ElaTheme.h"
 ElaPopularCardFloater::ElaPopularCardFloater(ElaPopularCard* card, ElaPopularCardPrivate* cardPrivate, QWidget* parent)
     : QWidget{parent}
 {
@@ -27,16 +29,10 @@ ElaPopularCardFloater::ElaPopularCardFloater(ElaPopularCard* card, ElaPopularCar
     _opacityEffect->setOpacity(1);
     _overButton->setGraphicsEffect(_opacityEffect);
     _overButton->move(0, 0);
-    _overButton->setLightDefaultColor(ElaThemeColor(ElaThemeType::Light, PrimaryNormal));
-    _overButton->setLightHoverColor(ElaThemeColor(ElaThemeType::Light, PrimaryHover));
-    _overButton->setLightPressColor(ElaThemeColor(ElaThemeType::Light, PrimaryPress));
-    _overButton->setLightTextColor(Qt::white);
-    _overButton->setDarkDefaultColor(ElaThemeColor(ElaThemeType::Dark, PrimaryNormal));
-    _overButton->setDarkHoverColor(ElaThemeColor(ElaThemeType::Dark, PrimaryHover));
-    _overButton->setDarkPressColor(ElaThemeColor(ElaThemeType::Dark, PrimaryPress));
-    _overButton->setDarkTextColor(Qt::white);
-    _overButton->setMinimumSize(0, 0);
-    _overButton->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
+    _overButton->setIsAccent(true);
+    // 按钮展开前需要从提示标签的高度过渡到标准高度
+    _overButton->setMinimumHeight(0);
+    _overButton->setMaximumHeight(QWIDGETSIZE_MAX);
     connect(_overButton, &ElaPushButton::clicked, _card, &ElaPopularCard::popularCardButtonClicked);
 
     _themeMode = eTheme->getThemeMode();
@@ -174,8 +170,8 @@ void ElaPopularCardFloater::paintEvent(QPaintEvent* event)
 
     //背景绘制
     painter.setOpacity(1);
-    painter.setPen(ElaThemeColor(_themeMode, PopupBorderHover));
-    painter.setBrush(ElaThemeColor(_themeMode, DialogBase));
+    painter.setPen(ElaThemeColor(_themeMode, BasicBorder));
+    painter.setBrush(ElaColorAnimation::getColor(this, ElaThemeColor(_themeMode, PopupBase), "Background"));
     painter.drawRoundedRect(foregroundRect, _cardPrivate->_pBorderRadius, _cardPrivate->_pBorderRadius);
     painter.setClipRect(foregroundRect);
     //图片绘制
@@ -210,9 +206,10 @@ void ElaPopularCardFloater::paintEvent(QPaintEvent* event)
     painter.drawText(subTitleRect, Qt::AlignLeft | Qt::AlignTop | Qt::TextSingleLine, subTitleText);
 
     //DetailedText
-    painter.setPen(ElaThemeColor(_themeMode, BasicDetailsText));
+    painter.setPen(ElaThemeColor(_themeMode, BasicTextNoFocus));
     int detailedTextHeight = painter.fontMetrics().height() * 2 + 2;
-    QRectF detailedTextRect(pixRect.x(), pixRect.bottom() + cardForegroundRect.height() * 0.15, cardForegroundRect.width() + 2 * _floatGeometryOffset - _cardPrivate->_textHSpacing - cardForegroundRect.height() * 0.15, detailedTextHeight);
+    const qreal headerBottom = qMax(pixRect.bottom(), static_cast<qreal>(_cardPrivate->_buttonTargetRect.bottom() + 1));
+    QRectF detailedTextRect(pixRect.x(), headerBottom + cardForegroundRect.height() * 0.15, cardForegroundRect.width() + 2 * _floatGeometryOffset - _cardPrivate->_textHSpacing - cardForegroundRect.height() * 0.15, detailedTextHeight);
     QString detailedText = painter.fontMetrics().elidedText(_cardPrivate->_pDetailedText, Qt::ElideRight, detailedTextRect.width() * 1.9);
     painter.drawText(detailedTextRect, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, detailedText);
 
@@ -221,14 +218,17 @@ void ElaPopularCardFloater::paintEvent(QPaintEvent* event)
     painter.drawLine(foregroundRect.x(), detailedTextRect.bottom() + 5, foregroundRect.right(), detailedTextRect.bottom() + 5);
 
     //CardFloatPixmap
-    painter.drawPixmap(QRect(pixRect.x(), detailedTextRect.bottom() + 15, cardForegroundRect.bottom() + _floatGeometryOffset + 90 - detailedTextRect.bottom() - 15 - _cardPrivate->_shadowBorderWidth - 10, cardForegroundRect.bottom() + _floatGeometryOffset + 90 - detailedTextRect.bottom() - 15 - _cardPrivate->_shadowBorderWidth - 10), _cardPrivate->_pCardFloatPixmap);
+    const qreal contentBottom = cardForegroundRect.bottom() + _getExpandedHeight() - _card->height();
+    const int pixmapSide = qMax(0, static_cast<int>(contentBottom - detailedTextRect.bottom() - 15 - _cardPrivate->_shadowBorderWidth - 10));
+    painter.drawPixmap(QRect(pixRect.x(), detailedTextRect.bottom() + 15, pixmapSide, pixmapSide), _cardPrivate->_pCardFloatPixmap);
     painter.restore();
 }
 
 QRect ElaPopularCardFloater::_calculateTargetGeometry(QRect cardGeometry)
 {
     QRect targetGeometry = cardGeometry;
-    targetGeometry.adjust(-_floatGeometryOffset, -_floatGeometryOffset, _floatGeometryOffset, 90);
+    targetGeometry.adjust(-_floatGeometryOffset, -_floatGeometryOffset, _floatGeometryOffset, 0);
+    targetGeometry.setHeight(_getExpandedHeight());
     QRect windowRect = _cardPrivate->_pCardFloatArea->rect();
     if (targetGeometry.bottom() > windowRect.bottom())
     {
@@ -241,4 +241,10 @@ QRect ElaPopularCardFloater::_calculateTargetGeometry(QRect cardGeometry)
         targetGeometry.adjust(0, -offset, 0, -offset);
     }
     return targetGeometry;
+}
+
+int ElaPopularCardFloater::_getExpandedHeight() const
+{
+    const int headerHeight = qMax(_card->height(), _cardPrivate->_buttonTargetRect.bottom() + 1 + _cardPrivate->_shadowBorderWidth);
+    return headerHeight + _floatGeometryOffset + 90;
 }
